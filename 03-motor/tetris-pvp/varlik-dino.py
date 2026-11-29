@@ -40,13 +40,21 @@ KGC = KAPAK and arg("--kapak-doygun", "0") == "3"        # HT41 kapak tur 2: GEC
 if KGC:
     GOK_UFUK, GOK_ORTA, GOK_UST = "#8a1ad8", "#3a0aa8", "#0a0440"
     SIS = "#5a0ac8"
+KD4 = KAPAK and arg("--kapak-doygun", "0") == "4"        # HT43 kapak: REF-095 0,749 doygunluk -> sis neredeyse yok, derin doygun gok, doygun yesiller
+if KD4:
+    GOK_UFUK, GOK_ORTA, GOK_UST = "#0a9aff", "#0a5aff", "#1a0ad8"
+    SIS = "#0a7aff"
 ISIK_K = 2.0 if KGC else 1.0                              # gece: fener / ampul / bayrak isiklari daha guclu
 KUM, KUM_A, KUM_G = "#e8803a", "#f2a050", "#b8541a"        # pist toprak: kiremit-turuncu + acik + koyu iz (mat_kum adiyla)
 if KAPAK and arg("--kapak-doygun", "0") != "0":
     KUM, KUM_A, KUM_G = "#e8601a", "#ff8a2a", "#a8400a"
 CIM, CIM_A, CIM_G = "#3ac82a", "#6ad83a", "#1a9a2a"        # canli yesil cim (gri-yesil degil)
+if KD4:
+    CIM, CIM_A, CIM_G = "#1ac80a", "#3ae01a", "#0a8a1a"
 TAS, TAS_A = "#c8783a", "#e0a060"                          # sicak tas
-YAPRAK = ("#18b83a", "#0aa04a", "#3ac81a", "#6ad81a")      # egrelti / sikas yesilleri
+YAPRAK = ("#18b83a", "#0aa04a", "#3ac81a", "#6ad81a")
+if KD4:
+    YAPRAK = ("#0ac82a", "#0aa83a", "#2ad80a", "#5ae80a")      # egrelti / sikas yesilleri
 YUMURTA = ("#ffd81a", "#2ad8c8", "#ff6a9a", "#9a5aff", "#ff8a1a")
 CICEK = ("#ff1a6a", "#ff7a0a", "#ffd81a", "#9a2aff", "#ff2ab8")
 AMPUL = ("#ffb81a", "#ff6a1a", "#ffd84a", "#ff3a6a", "#2ae0d0")
@@ -83,7 +91,7 @@ def koy_sahnesi(w, h, saydam):
     sc.world.mist_settings.start = 60.0; sc.world.mist_settings.depth = 420.0; sc.world.mist_settings.falloff = "QUADRATIC"
     sc.use_nodes = True; sc.render.use_compositing = True; ct = sc.node_tree; ct.nodes.clear()
     rl = ct.nodes.new("CompositorNodeRLayers"); co = ct.nodes.new("CompositorNodeComposite")
-    mk = ct.nodes.new("CompositorNodeMath"); mk.operation = "MULTIPLY"; mk.inputs[1].default_value = 0.3 if KDOY else 0.35
+    mk = ct.nodes.new("CompositorNodeMath"); mk.operation = "MULTIPLY"; mk.inputs[1].default_value = 0.06 if KD4 else 0.3 if KDOY else 0.35
     ct.links.new(rl.outputs["Mist"], mk.inputs[0])
     mm = ct.nodes.new("CompositorNodeMixRGB"); mm.blend_type = "MIX"
     ct.links.new(mk.outputs[0], mm.inputs[0]); ct.links.new(rl.outputs["Image"], mm.inputs[1])
