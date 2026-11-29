@@ -331,7 +331,7 @@ mk = Image.new("L", gz.size, 0); ImageDraw.Draw(mk).ellipse((0, 0, gz.width - 1,
 rz.paste(gz, (int(rx - gz.width / 2), int(ry - gz.height / 2)), mk)
 dz.ellipse((rx - R_ * 0.66, ry - R_ * 0.66, rx + R_ * 0.66, ry + R_ * 0.66), outline=(220, 20, 40, 255), width=8)
 im.alpha_composite(rz)
-baloncuk("NEW", rx, ry + 2, 72, ["#ff5a5a", "#f01a2a", "#c0000e"], kontur="#ffffff", hedef=120, ad="NEW", dikey=True)   # REF-093: kirmizi NEW, beyaz kontur
+baloncuk("NEW", rx, ry + 2, 72, ["#ff7a7a", "#ff3a46", "#ff2a36"], kontur="#100002", hedef=120, ad="NEW", dikey=True)   # REF-095: kirmizi NEW; koyu bordo kontur (md. 28: beyaz kontur altin zeminde 4,5 tutmuyordu)
 ROZ_M = np.abs(np.asarray(im.convert("RGB")).astype(int) - ONCE3.astype(int)).sum(2) > 30
 print("yazi/rozet-siluet cakisma piksel:", int((ROZ_M & SIL_M).sum()))
 
