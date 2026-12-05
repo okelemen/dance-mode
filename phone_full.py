@@ -191,7 +191,7 @@ def phone_pieces(round_data, round_index):
     p0 = pts.copy()
     p0[:, 2] += CENTER
     height = np.maximum(p0[:, 2] - BOARD, 0)
-    scatterx = .42 * p0[:, 0] + rng.normal(0, .42, k) + rng.normal(0, .08, k) * height
+    scatterx = -.58 + .18 * p0[:, 0] + rng.normal(0, .30, k) + rng.normal(0, .05, k) * height
     scattery = .42 * p0[:, 1] + rng.normal(0, .30, k) + rng.normal(0, .06, k) * height
     cell = 2 * max(hx, hy) * .94
     layer = 2 * hz * .92
@@ -345,6 +345,16 @@ for idx, r in enumerate(P["turlar"]):
     knife.location = OUTSIDE
     kf(knife, "location", cut_start - .25)
     vl = r["vuruslar"]
+    xstrokes = [(t, pos) for t, axis, pos, _ in vl if axis == "x"]
+    for child in model.root.children:
+        if child.name in {"Natural titanium unibody", "Matte back glass", "Black front bezel", "OLED screen"}:
+            continue
+        for cut_t, cut_x in xstrokes:
+            if cut_x >= child.location.x:
+                child.hide_render = True
+                kf(child, "hide_render", cut_t)
+                constant(child)
+                break
     score_index = 0
     for t, axis, position, amount in vl:
         if axis == "x":
