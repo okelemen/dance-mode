@@ -48,7 +48,9 @@ def local_landing(p0, release, cut_plane, board_z, half_size, board_half, rng):
         starts[1:] = np.where(same, 0, np.arange(1, n))
     rank = np.empty(n, dtype=np.int64)
     rank[order] = np.arange(n) - np.maximum.accumulate(starts)
-    target[:, 2] = board_z + hz * 0.94 + rank * 2 * hz * 0.75
+    # Dense chips settle into a low local heap. Full source-layer spacing made
+    # narrow vertical towers that looked as if the object were still standing.
+    target[:, 2] = board_z + hz * 0.94 + rank * 2 * hz * 0.42
     target[:, 2] = np.minimum(target[:, 2], p0[:, 2])
     lateral = np.linalg.norm(target[:, :2] - p0[:, :2], axis=1)
     if np.any(lateral > max_shift + 1e-6):
