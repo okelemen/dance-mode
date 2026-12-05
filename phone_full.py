@@ -87,9 +87,10 @@ for child in model.root.children:
             out = nt.nodes.get("Material Output")
             prev = out.inputs["Surface"].links[0].from_socket
             nt.links.remove(out.inputs["Surface"].links[0])
-            pos = nt.nodes.new("ShaderNodeNewGeometry")
+            pos = nt.nodes.new("ShaderNodeTexCoord")
+            pos.object = model.root
             xyz = nt.nodes.new("ShaderNodeSeparateXYZ")
-            nt.links.new(pos.outputs["Position"], xyz.inputs[0])
+            nt.links.new(pos.outputs["Object"], xyz.inputs[0])
             threshold = nt.nodes.new("ShaderNodeValue")
             threshold.name = "phone_cut_x"
             threshold.outputs[0].default_value = -A - 0.2
@@ -151,8 +152,8 @@ def knife_pos(x, down):
 
 def phone_pieces(round_data, round_index):
     """Actual rounded-phone cells, streaming by cut plane into a sandpile."""
-    caps = [(7, 4, 2), (34, 16, 3), (66, 32, 5), (100, 70, 10),
-            (110, 75, 19), (120, 80, 37)]
+    caps = [(7, 4, 2), (34, 16, 3), (66, 32, 5), (85, 42, 6),
+            (100, 50, 7), (120, 60, 8)]
     capx, capy, capz = caps[round_index]
     gx = min(round_data["cx"] + 1, capx)
     gy = min(round_data["cy"] + 1, capy)
@@ -190,10 +191,8 @@ def phone_pieces(round_data, round_index):
     p0 = pts.copy()
     p0[:, 2] += CENTER
     height = np.maximum(p0[:, 2] - BOARD, 0)
-    scatterx = p0[:, 0] - np.abs(rng.normal(.12, .08, k)) * height
-    scattery = p0[:, 1] + np.sign(p0[:, 1]) * np.abs(rng.normal(.10, .08, k)) * height
-    scatterx += rng.normal(0, .05, k) * height
-    scattery += rng.normal(0, .05, k) * height
+    scatterx = .42 * p0[:, 0] + rng.normal(0, .42, k) + rng.normal(0, .08, k) * height
+    scattery = .42 * p0[:, 1] + rng.normal(0, .30, k) + rng.normal(0, .06, k) * height
     cell = 2 * max(hx, hy) * .94
     layer = 2 * hz * .92
     x0, y0 = -1.68, -1.08
@@ -262,7 +261,7 @@ def phone_pieces(round_data, round_index):
     sc.collection.objects.link(obj)
     piece_mat, nt, bs = mat(f"iPhone fragments {round_index}", (.4, .4, .4))
     attr_node = nt.nodes.new("ShaderNodeAttribute")
-    attr_node.attribute_type = "INSTANCER" if gx <= 70 else "GEOMETRY"
+    attr_node.attribute_type = "INSTANCER"
     attr_node.attribute_name = "piece_color"
     nt.links.new(attr_node.outputs["Color"], bs.inputs["Base Color"])
     group = bpy.data.node_groups.new(f"phone_fall_{round_index}", "GeometryNodeTree")
@@ -308,24 +307,15 @@ def phone_pieces(round_data, round_index):
     setpos = N.new("GeometryNodeSetPosition")
     L.new(delete.outputs["Geometry"], setpos.inputs["Geometry"])
     L.new(add.outputs[0], setpos.inputs["Position"])
-    if gx <= 70:
-        cube = N.new("GeometryNodeMeshCube")
-        cube.inputs["Size"].default_value = (2 * hx * .94, 2 * hy * .94, 2 * hz * .94)
-        setmat = N.new("GeometryNodeSetMaterial")
-        setmat.inputs["Material"].default_value = piece_mat
-        L.new(cube.outputs["Mesh"], setmat.inputs["Geometry"])
-        inst = N.new("GeometryNodeInstanceOnPoints")
-        L.new(setpos.outputs["Geometry"], inst.inputs["Points"])
-        L.new(setmat.outputs["Geometry"], inst.inputs["Instance"])
-        L.new(inst.outputs["Instances"], end.inputs["Geometry"])
-    else:
-        points = N.new("GeometryNodeMeshToPoints")
-        points.inputs["Radius"].default_value = max(hx, hy, hz) * .80
-        L.new(setpos.outputs["Geometry"], points.inputs["Mesh"])
-        setmat = N.new("GeometryNodeSetMaterial")
-        setmat.inputs["Material"].default_value = piece_mat
-        L.new(points.outputs["Points"], setmat.inputs["Geometry"])
-        L.new(setmat.outputs["Geometry"], end.inputs["Geometry"])
+    cube = N.new("GeometryNodeMeshCube")
+    cube.inputs["Size"].default_value = (2 * hx * .94, 2 * hy * .94, 2 * hz * .94)
+    setmat = N.new("GeometryNodeSetMaterial")
+    setmat.inputs["Material"].default_value = piece_mat
+    L.new(cube.outputs["Mesh"], setmat.inputs["Geometry"])
+    inst = N.new("GeometryNodeInstanceOnPoints")
+    L.new(setpos.outputs["Geometry"], inst.inputs["Points"])
+    L.new(setmat.outputs["Geometry"], inst.inputs["Instance"])
+    L.new(inst.outputs["Instances"], end.inputs["Geometry"])
     mod = obj.modifiers.new("phone falling fragments", "NODES")
     mod.node_group = group
     obj.hide_render = True
@@ -350,6 +340,8 @@ for idx, r in enumerate(P["turlar"]):
     for dt, dz in ((0, 1.25), (.30, 0), (.42, .12), (.53, 0), (.62, 0)):
         model.root.location = (0, -.05, CENTER + dz)
         kf(model.root, "location", start + dt)
+    model.root.location = (0, -.05, CENTER)
+    kf(model.root, "location", end - .04)
     knife.location = OUTSIDE
     kf(knife, "location", cut_start - .25)
     vl = r["vuruslar"]
