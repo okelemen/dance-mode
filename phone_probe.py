@@ -17,7 +17,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--cikti", default="cikti")
 ap.add_argument("--ornek", type=int, default=6)
 ap.add_argument("--kareler", default="1,2")
-a = ap.parse_args(args)
+a, _unused = ap.parse_known_args(args)
 
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete(use_global=False)
@@ -30,7 +30,7 @@ sc.render.resolution_y = 1920
 sc.render.resolution_percentage = 50
 sc.render.image_settings.file_format = "PNG"
 sc.view_settings.view_transform = "AgX"
-sc.world.color = (0.09, 0.11, 0.12)
+sc.world.color = (0.025, 0.035, 0.040)
 
 
 def mat(name, color, rough=0.45, metal=0.0):
@@ -52,9 +52,9 @@ ring = mat("Camera machined titanium", (0.62, 0.60, 0.55), 0.22, 0.86)
 iris = mat("Lens iris", (0.026, 0.045, 0.075), 0.12, 0.36)
 flash = mat("Flash", (0.95, 0.84, 0.57), 0.18, 0.0)
 logo = mat("Apple logo in back glass", (0.23, 0.22, 0.20), 0.22, 0.55)
-wood = mat("Warm cutting board", (0.50, 0.29, 0.13), 0.63)
-counter = mat("Dark charcoal stone", (0.075, 0.09, 0.09), 0.68)
-wall = mat("Graphite wall", (0.10, 0.14, 0.15), 0.73)
+wood = mat("Warm cutting board", (0.40, 0.22, 0.10), 0.63)
+counter = mat("Dark charcoal stone", (0.035, 0.045, 0.045), 0.68)
+wall = mat("Graphite wall", (0.038, 0.055, 0.060), 0.73)
 knife_wood = mat("Knife walnut handle", (0.12, 0.055, 0.027), 0.36)
 
 
@@ -166,7 +166,20 @@ outline = [(-0.50, 0.48), (-0.68, 0.31), (-0.75, 0.08), (-0.70, -0.31),
            (0.54, -0.61), (0.72, -0.23), (0.65, -0.04), (0.40, 0.08),
            (0.69, 0.22), (0.57, 0.48), (0.26, 0.66), (0.0, 0.55),
            (-0.29, 0.68)]
-verts = [(px * 0.20, py * 0.20, 0) for px, py in outline]
+smooth_outline = []
+for i in range(len(outline)):
+    p0 = outline[(i - 1) % len(outline)]
+    p1 = outline[i]
+    p2 = outline[(i + 1) % len(outline)]
+    p3 = outline[(i + 2) % len(outline)]
+    for j in range(8):
+        t = j / 8
+        def catmull(k):
+            return 0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t
+                          + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t * t
+                          + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t * t * t)
+        smooth_outline.append((catmull(0), catmull(1)))
+verts = [(px * 0.20, py * 0.20, 0) for px, py in smooth_outline]
 mesh = bpy.data.meshes.new("Bitten Apple logo mesh")
 mesh.from_pydata(verts, [], [tuple(range(len(verts)))])
 mesh.update()
@@ -175,8 +188,8 @@ bpy.context.collection.objects.link(ob)
 ob.parent = root
 ob.location = (0.13, -0.02, T / 2 + 0.009)
 ob.data.materials.append(logo)
-leaf = cube("Apple logo leaf", (0.16, 0.13, T / 2 + 0.010),
-            (0.11, 0.035, 0.002), logo, 0.009, root)
+leaf = rounded_prism("Apple logo leaf", 0.11, 0.042, 0.002,
+                     0.019, logo, root, (0.16, 0.13, T / 2 + 0.010))
 leaf.rotation_euler.z = math.radians(30)
 
 # Metal buttons and the Camera Control ridge are real geometry.
@@ -191,13 +204,13 @@ cube("Side button", (0.40, W / 2 + 0.006, 0.002),
 cube("Camera Control", (0.77, W / 2 + 0.006, 0.002),
      (0.17, 0.014, 0.024), black, 0.005, root)
 
-# Large chef knife, resting beyond the model without touching its body.
-blade = cube("Chef knife steel blade", (1.38, 0.68, 0.29),
-             (0.05, 0.76, 0.32), ring, 0.015)
-blade.rotation_euler.z = math.radians(-13)
-handle = cube("Chef knife wood handle", (1.40, 1.18, 0.35),
-              (0.11, 0.55, 0.11), knife_wood, 0.045)
-handle.rotation_euler.z = math.radians(-13)
+# Chef knife rests behind the phone, so its handle never crosses the object.
+blade = cube("Chef knife steel blade", (-0.24, 0.84, 0.17),
+             (1.78, 0.35, 0.04), ring, 0.025)
+handle = cube("Chef knife walnut handle", (0.99, 0.84, 0.20),
+              (0.68, 0.15, 0.11), knife_wood, 0.055)
+for rivet_x in (0.80, 1.04, 1.26):
+    disk("Knife handle rivet", (rivet_x, 0.84, 0.26), 0.018, 0.004, ring)
 
 
 def point(ob, p):
@@ -208,7 +221,7 @@ bpy.ops.object.camera_add(location=(0, -5.7, 5.2))
 camera = bpy.context.object
 camera.name = "Fixed front camera"
 point(camera, (0, 0.0, 0.58))
-camera.data.lens = 54
+camera.data.lens = 35
 sc.camera = camera
 
 for name, position, power, size in (
@@ -223,16 +236,17 @@ for name, position, power, size in (
     light.data.size = size
     point(light, (0, 0, 0.15))
 
-os.makedirs(a.cikti, exist_ok=True)
-frames = [int(x) for x in a.kareler.split(",") if x.strip()]
-for idx, frame in enumerate(frames):
-    if idx % 2 == 0:
-        root.rotation_euler = (0, 0, math.radians(9))
-        root.location.z = board_top + T / 2 + 0.006
-    else:
-        root.rotation_euler = (math.pi, 0, math.radians(9))
-        root.location.z = board_top + T / 2 + 0.085
-    sc.frame_set(frame)
-    sc.render.filepath = os.path.join(a.cikti, f"kare_{frame:04d}.png")
-    bpy.ops.render.render(write_still=True)
-    print(f"MARKA iPhone 16 Pro probe frame {frame}", flush=True)
+if __name__ == "__main__":
+    os.makedirs(a.cikti, exist_ok=True)
+    frames = [int(x) for x in a.kareler.split(",") if x.strip()]
+    for idx, frame in enumerate(frames):
+        if idx % 2 == 0:
+            root.rotation_euler = (0, 0, math.radians(9))
+            root.location.z = board_top + T / 2 + 0.006
+        else:
+            root.rotation_euler = (math.pi, 0, math.radians(9))
+            root.location.z = board_top + T / 2 + 0.085
+        sc.frame_set(frame)
+        sc.render.filepath = os.path.join(a.cikti, f"kare_{frame:04d}.png")
+        bpy.ops.render.render(write_still=True)
+        print(f"MARKA iPhone 16 Pro probe frame {frame}", flush=True)
