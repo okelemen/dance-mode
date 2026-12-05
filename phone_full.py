@@ -209,6 +209,9 @@ def phone_pieces(round_data, round_index):
     for name, data in (("release", release + SHIFT), ("duration", duration)):
         attr = mesh.attributes.new(name, "FLOAT", "POINT")
         attr.data.foreach_set("value", data.astype(np.float32))
+    tilt = rng.normal(0, .16 if round_index < 3 else .09, (k, 3))
+    attr = mesh.attributes.new("tilt", "FLOAT_VECTOR", "POINT")
+    attr.data.foreach_set("vector", tilt.ravel().astype(np.float32))
     attr = mesh.attributes.new("piece_color", "FLOAT_COLOR", "POINT")
     attr.data.foreach_set("color", np.c_[colors, np.ones(k)].ravel().astype(np.float32))
     obj = bpy.data.objects.new(f"phone_pieces_{round_index}", mesh)
@@ -269,6 +272,11 @@ def phone_pieces(round_data, round_index):
     inst = N.new("GeometryNodeInstanceOnPoints")
     L.new(setpos.outputs["Geometry"], inst.inputs["Points"])
     L.new(setmat.outputs["Geometry"], inst.inputs["Instance"])
+    rotate = N.new("ShaderNodeVectorMath")
+    rotate.operation = "SCALE"
+    L.new(named("tilt", "FLOAT_VECTOR"), rotate.inputs[0])
+    L.new(eased, rotate.inputs["Scale"])
+    L.new(rotate.outputs[0], inst.inputs["Rotation"])
     L.new(inst.outputs["Instances"], end.inputs["Geometry"])
     mod = obj.modifiers.new("phone falling fragments", "NODES")
     mod.node_group = group
