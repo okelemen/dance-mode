@@ -15,6 +15,9 @@ import sys
 import bpy
 import numpy as np
 
+sys.path.insert(0, os.path.dirname(__file__))
+from local_fall import local_landing
+
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
 
@@ -469,81 +472,15 @@ def kup_nesnesi(tur, no):
     sag = -A + (idx[:, 0] + 1) * (2 * A / gx)
     j = np.searchsorted(P, sag - 1e-6)
     tr = np.where(j < len(T), T[np.minimum(j, len(T) - 1)], T[-1]) + 0.005 + rng.uniform(0, 0.05, k)
-    # REF-080 dokulme: dilim kesilince kupler hizla duser, donerek akar, tahtada daha once dusenlerin ustune
-    # yigilir (yigin = biriktirme + dogal egim; onceden hesaplanmis duzgun sekil yok)
+    # Her kup kendi kesildigi yerden duser; uzak bir yigin noktasina atanmaz.
     zc = MERKEZ_Z
     zb = TAHTA_UST
     p0 = merk.copy()
     p0[:, 2] += zc
-    hucre = 2 * max(hx, hy) * 0.98
-    h = 2 * hz * 0.92
-    yuks = np.maximum(p0[:, 2] - zb, 0)
-    # yatay savrulma: yukseklikle artar, sola (kesilmis tarafa) ve kesitten disari egilimli
-    yon_y = np.sign(merk[:, 1] + 1e-9)
-    dx = -np.abs(rng.normal(0.10, 0.10, k)) * yuks + rng.normal(0, 0.08, k) * yuks
-    dy = yon_y * np.abs(rng.normal(0.06, 0.08, k)) * yuks + rng.normal(0, 0.06, k) * yuks
-    hx_ = p0[:, 0] + dx
-    hy_ = p0[:, 1] + dy
-    # dogal yigin: kum yigini gibi devrilme (yukseklik alani, ~35 derece dogal egim) + duzene sokulmamis yerlesim
-    x0, y0 = -1.75, -1.25
-    nxm, nym = int(3.5 / hucre) + 1, int(2.3 / hucre) + 1
-    ix = np.clip(((hx_ - x0) / hucre).astype(np.int64), 0, nxm - 1)
-    iy = np.clip(((hy_ - y0) / hucre).astype(np.int64), 0, nym - 1)
-    H = np.zeros((nxm, nym))
-    np.add.at(H, (ix, iy), 1.0)
-    lim = 0.7 * hucre / h  # komsu farki bu kadar kupu gecince devrilir (tan 35)
-    for _ in range(600):
-        degisti = False
-        for ax_, sh in ((0, 1), (0, -1), (1, 1), (1, -1)):
-            fark_ = H - np.roll(H, sh, axis=ax_)
-            asim = np.maximum(fark_ - lim, 0) / 5.0
-            if ax_ == 0:
-                asim[0 if sh == -1 else -1, :] = 0
-            else:
-                asim[:, 0 if sh == -1 else -1] = 0
-            if asim.max() > 1e-3:
-                degisti = True
-            H -= asim
-            H += np.roll(asim, -sh, axis=ax_)
-        if not degisti:
-            break
-    # yuvalara (cell, katman) yerlestirme: toplam k
-    sayi = np.floor(H).astype(np.int64)
-    eksik = k - int(sayi.sum())
-    if eksik > 0:
-        kesir = (H - np.floor(H)).ravel()
-        ek = np.argsort(-kesir)[:eksik]
-        sayi.ravel()[ek] += 1
-    elif eksik < 0:
-        dolu = np.argwhere(sayi.ravel() > 0).ravel()
-        cik = rng.choice(dolu, -eksik, replace=True)
-        np.subtract.at(sayi.ravel(), cik, 1)
-        sayi = np.maximum(sayi, 0)
-    ci, cj = np.nonzero(sayi)
-    adet = sayi[ci, cj]
-    slot_i = np.repeat(ci, adet)
-    slot_j = np.repeat(cj, adet)
-    slot_k = np.concatenate([np.arange(n_) for n_ in adet]) if len(adet) else np.zeros(0, np.int64)
-    n_s = len(slot_i)
-    if n_s < k:  # yuvarlama guvencesi
-        slot_i = np.r_[slot_i, np.full(k - n_s, slot_i[-1])]
-        slot_j = np.r_[slot_j, np.full(k - n_s, slot_j[-1])]
-        slot_k = np.r_[slot_k, np.arange(k - n_s) + slot_k.max() + 1]
-    slot_i, slot_j, slot_k = slot_i[:k], slot_j[:k], slot_k[:k]
-    # esleme: kupler ve yuvalar x seridine, serit icinde y'ye, sonra yukseklige gore siralanir
-    B = max(1, int(np.sqrt(k) / 2))
-    def _sira(xv, yv, zv):
-        o = np.argsort(xv, kind="stable")
-        serit = np.empty(len(xv), np.int64)
-        serit[o] = (np.arange(len(xv)) * B) // len(xv)
-        return np.lexsort((zv, yv, serit))
-    kup_sira = _sira(hx_, hy_, p0[:, 2])
-    slot_sira = _sira(slot_i + rng.uniform(0, 1, k), slot_j + rng.uniform(0, 1, k), slot_k.astype(float))
-    son = np.empty_like(p0)
-    si, sj, sk = slot_i[slot_sira], slot_j[slot_sira], slot_k[slot_sira]
-    son[kup_sira, 0] = x0 + (si + rng.uniform(0, 1, k)) * hucre
-    son[kup_sira, 1] = y0 + (sj + rng.uniform(0, 1, k)) * hucre
-    son[kup_sira, 2] = zb + h / 2 + sk * h * 0.92 + rng.uniform(-0.25, 0.25, k) * h
+    son, kayma_siniri = local_landing(
+        p0, tr, P[np.minimum(j, len(P) - 1)], zb,
+        (hx, hy, hz), (1.75, 1.15), rng)
+    print(f"tur {no}: max lateral drift {kayma_siniri.max():.3f}", flush=True)
     # dusus suresi: yer cekimi (hizli), en az 0.12 sn
     G_ = 30.0
     dz = np.maximum(p0[:, 2] - son[:, 2], 0.0)

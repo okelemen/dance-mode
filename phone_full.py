@@ -17,6 +17,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import phone_probe as model
+from local_fall import local_landing
 
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -190,59 +191,12 @@ def phone_pieces(round_data, round_index):
     release = times[np.minimum(cut_idx, len(times) - 1)] + rng.uniform(.005, .040, k)
     p0 = pts.copy()
     p0[:, 2] += CENTER
-    height = np.maximum(p0[:, 2] - BOARD, 0)
-    scatterx = -.58 + .18 * p0[:, 0] + rng.normal(0, .30, k) + rng.normal(0, .05, k) * height
-    scattery = .42 * p0[:, 1] + rng.normal(0, .30, k) + rng.normal(0, .06, k) * height
-    cell = 2 * max(hx, hy) * .94
-    layer = 2 * hz * .92
-    x0, y0 = -1.68, -1.08
-    nx = int(3.36 / cell) + 1
-    ny = int(2.16 / cell) + 1
-    ix = np.clip(((scatterx - x0) / cell).astype(int), 0, nx - 1)
-    iy = np.clip(((scattery - y0) / cell).astype(int), 0, ny - 1)
-    H = np.zeros((nx, ny), dtype=float)
-    np.add.at(H, (ix, iy), 1.0)
-    limit = .7 * cell / layer
-    for _ in range(120):
-        changed = False
-        for axis, shift in ((0, 1), (0, -1), (1, 1), (1, -1)):
-            diff = H - np.roll(H, shift, axis=axis)
-            move = np.maximum(diff - limit, 0) / 5.0
-            if axis == 0:
-                move[0 if shift == -1 else -1, :] = 0
-            else:
-                move[:, 0 if shift == -1 else -1] = 0
-            changed |= bool(move.max() > 1e-3)
-            H -= move
-            H += np.roll(move, -shift, axis=axis)
-        if not changed:
-            break
-    count = np.floor(H).astype(int)
-    missing = k - int(count.sum())
-    if missing > 0:
-        idx = np.argsort(-(H - np.floor(H)).ravel())[:missing]
-        count.ravel()[idx] += 1
-    elif missing < 0:
-        idx = np.flatnonzero(count.ravel() > 0)
-        for q in rng.choice(idx, -missing, replace=True):
-            if count.ravel()[q] > 0:
-                count.ravel()[q] -= 1
-    ci, cj = np.nonzero(count)
-    repeat = count[ci, cj]
-    si, sj = np.repeat(ci, repeat), np.repeat(cj, repeat)
-    sk = np.concatenate([np.arange(n) for n in repeat]) if len(repeat) else np.zeros(0)
-    if len(si) < k:
-        extra = k - len(si)
-        si = np.r_[si, np.repeat(si[-1], extra)]
-        sj = np.r_[sj, np.repeat(sj[-1], extra)]
-        sk = np.r_[sk, np.arange(extra) + np.max(sk) + 1]
-    si, sj, sk = si[:k], sj[:k], sk[:k]
-    target = np.empty_like(p0)
-    order_pts = np.lexsort((p0[:, 2], scattery, scatterx))
-    order_slots = np.lexsort((sk, sj, si))
-    target[order_pts, 0] = x0 + (si[order_slots] + rng.uniform(0, 1, k)) * cell
-    target[order_pts, 1] = y0 + (sj[order_slots] + rng.uniform(0, 1, k)) * cell
-    target[order_pts, 2] = BOARD + layer / 2 + sk[order_slots] * layer * .92
+    target, local_limit = local_landing(
+        p0, release, planes[np.minimum(cut_idx, len(planes) - 1)],
+        BOARD, (hx, hy, hz), (1.68, 1.08), rng)
+    rise = target[:, 2] - p0[:, 2]
+    print(f"tur {round_index}: max lateral drift {local_limit.max():.3f}; "
+          f"upward targets {(rise > hz).mean():.1%}; max rise {rise.max():.3f}", flush=True)
     duration = np.maximum(np.sqrt(2 * np.maximum(p0[:, 2] - target[:, 2], 0) / 30), .12)
 
     mesh = bpy.data.meshes.new(f"phone_pieces_{round_index}")
