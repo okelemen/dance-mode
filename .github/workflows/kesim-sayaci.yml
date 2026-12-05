@@ -68,7 +68,7 @@ jobs:
           tar -xf b.tar.xz --strip-components=1 && rm b.tar.xz
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libxkbcommon0 libsm6 && pip install -q pillow
       - name: Render (marka betigi)
-        if: needs.hazirlik.outputs.betik != 'sahne.py' && needs.hazirlik.outputs.betik != 'phone_full.py'
+        if: needs.hazirlik.outputs.betik != 'sahne.py' && needs.hazirlik.outputs.betik != 'phone_full.py' && needs.hazirlik.outputs.betik != 'object_full.py'
         run: |
           ~/blender/blender -b --factory-startup -noaudio -P "${{ needs.hazirlik.outputs.betik }}" -- --cikti cikti             --ornek ${{ needs.hazirlik.outputs.ornek }} ${{ matrix.arg }} 2>&1 | grep -E "MARKA|Error|Traceback|rror:" | tail -n 50
           ls cikti
@@ -77,6 +77,13 @@ jobs:
         run: |
           set -o pipefail
           ~/blender/blender -b --factory-startup -noaudio -P phone_full.py -- --plan "${{ needs.hazirlik.outputs.plan }}" \
+            --cikti cikti --ornek ${{ needs.hazirlik.outputs.ornek }} --yuzde ${{ needs.hazirlik.outputs.yuzde }} ${{ matrix.arg }} 2>&1 | grep -E "KARE|tur [0-9]|Error|Traceback|rror:" | tail -n 400
+          ls cikti | wc -l
+      - name: Render (nesne sahnesi)
+        if: needs.hazirlik.outputs.betik == 'object_full.py'
+        run: |
+          set -o pipefail
+          ~/blender/blender -b --factory-startup -noaudio -P object_full.py -- --plan "${{ needs.hazirlik.outputs.plan }}" \
             --cikti cikti --ornek ${{ needs.hazirlik.outputs.ornek }} --yuzde ${{ needs.hazirlik.outputs.yuzde }} ${{ matrix.arg }} 2>&1 | grep -E "KARE|tur [0-9]|Error|Traceback|rror:" | tail -n 400
           ls cikti | wc -l
       - name: Render

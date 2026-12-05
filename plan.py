@@ -29,6 +29,8 @@ MEYVELER = {
         "Rz": 1.11 * 8.25 / 149.6,
         "corner": 0.145,
     },
+    "yellow-dump-truck": {"tip": "dump_truck", "A": 1.42, "R": 0.65, "Rz": 0.69},
+    "rubber-duck": {"tip": "rubber_duck", "A": 1.20, "R": 0.70, "Rz": 0.78},
 }
 
 # Turlar: (kesim sayisi, kesim suresi sn). Acilis 0.4 sn + sonuc 1.3 sn eklenir -> toplam 60 sn
@@ -53,6 +55,25 @@ def fmax(boyun):
 
 def icinde(x, y, z, m):
     """Meyvenin merkezine gore (x,y,z) noktasi govdenin icinde mi."""
+    if m.get("tip") == "dump_truck":
+        cab = (-1.30 <= x) & (x <= -0.34) & (np.abs(y) <= .43) & (-.33 <= z) & (z <= .47)
+        hood = (-1.42 <= x) & (x <= -1.05) & (np.abs(y) <= .43) & (-.33 <= z) & (z <= .05)
+        bed = (-.26 <= x) & (x <= 1.36) & (np.abs(y) <= .61) & (-.02 <= z) & (z <= .45)
+        frame = (-1.28 <= x) & (x <= 1.30) & (np.abs(y) <= .47) & (-.46 <= z) & (z <= -.30)
+        tires = np.zeros_like(x, dtype=bool)
+        for wx in (-1.04, .28, .95):
+            tires |= (((x - wx) ** 2 + (z + .40) ** 2 <= .28 ** 2) &
+                      (np.abs(y) >= .36) & (np.abs(y) <= .65))
+        return cab | hood | bed | frame | tires
+    if m.get("tip") == "rubber_duck":
+        body = ((x - .12) / 1.04) ** 2 + (y / .61) ** 2 + ((z + .22) / .54) ** 2 <= 1
+        head = ((x + .47) / .41) ** 2 + (y / .40) ** 2 + ((z - .33) / .43) ** 2 <= 1
+        beak = (-1.20 <= x) & (x <= -.82) & (np.abs(y) <= .25) & (.12 <= z) & (z <= .34)
+        tail = ((.72 <= x) & (x <= 1.14) &
+                (np.abs(y) <= .32 * (1.15 - x) / .43) &
+                (-.18 <= z) & (z <= .48))
+        wings = ((x - .20) / .62) ** 2 + ((np.abs(y) - .47) / .22) ** 2 + ((z + .02) / .24) ** 2 <= 1
+        return body | head | beak | tail | wings
     if m.get("tip") == "rounded_phone":
         r = m["corner"]
         dx = np.maximum(np.abs(x) - (m["A"] - r), 0)
@@ -117,7 +138,7 @@ def plan_kur(meyve):
     turlar = []
     t = 0.0
     for n, tc in TURLAR:
-        cx, cy, cz = (eksen_bol_phone(n, m) if m.get("tip") == "rounded_phone"
+        cx, cy, cz = (eksen_bol_phone(n, m) if m.get("tip") in ("rounded_phone", "dump_truck", "rubber_duck")
                       else eksen_bol(n))
         bas = t
         kes_bas = bas + ACILIS
@@ -189,7 +210,7 @@ def plan_kur(meyve):
         t = son
     assert abs(t - SURE) < 1e-6, t
     return {"meyve": meyve, "fps": FPS, "sure": SURE, "kare": int(SURE * FPS), "sekil": m,
-            "fmax": (1.0 if m.get("tip") == "rounded_phone" else fmax(m["boyun"])), "turlar": turlar}
+            "fmax": (1.0 if m.get("tip") in ("rounded_phone", "dump_truck", "rubber_duck") else fmax(m["boyun"])), "turlar": turlar}
 
 
 if __name__ == "__main__":
