@@ -21,7 +21,14 @@ MEYVELER = {
         "R": 0.78,      # en genis yaricap
         "boyun": 0.55,  # dar uc / genis uc orani
         "cekirdek": {"x": 0.28, "r": 0.40},  # x: A'ya oranla merkez, r: R'ye oranla yaricap
-    }
+    },
+    "iphone": {
+        "tip": "rounded_phone",
+        "A": 1.11,
+        "R": 1.11 * 71.5 / 149.6,
+        "Rz": 1.11 * 8.25 / 149.6,
+        "corner": 0.145,
+    },
 }
 
 # Turlar: (kesim sayisi, kesim suresi sn). Acilis 0.4 sn + sonuc 1.3 sn eklenir -> toplam 60 sn
@@ -46,6 +53,14 @@ def fmax(boyun):
 
 def icinde(x, y, z, m):
     """Meyvenin merkezine gore (x,y,z) noktasi govdenin icinde mi."""
+    if m.get("tip") == "rounded_phone":
+        r = m["corner"]
+        dx = np.maximum(np.abs(x) - (m["A"] - r), 0)
+        dy = np.maximum(np.abs(y) - (m["R"] - r), 0)
+        return ((dx * dx + dy * dy <= r * r) &
+                (np.abs(x) <= m["A"]) &
+                (np.abs(y) <= m["R"]) &
+                (np.abs(z) <= m["Rz"]))
     fm = fmax(m["boyun"])
     xn = x / m["A"]
     rr = m["R"] * profil(xn, m["boyun"]) / fm
@@ -59,12 +74,26 @@ def eksen_bol(n):
     return cx, cy, cz
 
 
+def eksen_bol_phone(n, m):
+    """Cut distances follow the real width/length/thickness of the phone."""
+    proportions = np.array([m["A"], m["R"], m["Rz"]], dtype=float)
+    ideal = proportions / proportions.sum() * n
+    cuts = np.maximum(np.floor(ideal).astype(int), 1)
+    while cuts.sum() < n:
+        cuts[np.argmax(ideal - cuts)] += 1
+    while cuts.sum() > n:
+        eligible = np.where(cuts > 1, cuts - ideal, -np.inf)
+        cuts[np.argmax(eligible)] -= 1
+    return tuple(int(v) for v in cuts)
+
+
 def kup_say(m, cx, cy, cz):
     """Kesimlerle olusan hucrelerden merkezi meyvenin icinde kalanlar = kup sayisi."""
     A, R = m["A"], m["R"]
     xs = -A + (np.arange(cx + 1) + 0.5) * (2 * A / (cx + 1))
     ys = -R + (np.arange(cy + 1) + 0.5) * (2 * R / (cy + 1))
-    zs = -R + (np.arange(cz + 1) + 0.5) * (2 * R / (cz + 1))
+    Rz = m.get("Rz", R)
+    zs = -Rz + (np.arange(cz + 1) + 0.5) * (2 * Rz / (cz + 1))
     say = 0
     Y, Z = np.meshgrid(ys, zs, indexing="ij")
     for x in xs:  # bellek dostu: x dilim dilim
@@ -77,7 +106,8 @@ def dilim_say(m, cx, cy, cz):
     A, R = m["A"], m["R"]
     xs = -A + (np.arange(cx + 1) + 0.5) * (2 * A / (cx + 1))
     ys = -R + (np.arange(cy + 1) + 0.5) * (2 * R / (cy + 1))
-    zs = -R + (np.arange(cz + 1) + 0.5) * (2 * R / (cz + 1))
+    Rz = m.get("Rz", R)
+    zs = -Rz + (np.arange(cz + 1) + 0.5) * (2 * Rz / (cz + 1))
     Y, Z = np.meshgrid(ys, zs, indexing="ij")
     return np.array([int(icinde(np.full_like(Y, x), Y, Z, m).sum()) for x in xs])
 
@@ -87,7 +117,8 @@ def plan_kur(meyve):
     turlar = []
     t = 0.0
     for n, tc in TURLAR:
-        cx, cy, cz = eksen_bol(n)
+        cx, cy, cz = (eksen_bol_phone(n, m) if m.get("tip") == "rounded_phone"
+                      else eksen_bol(n))
         bas = t
         kes_bas = bas + ACILIS
         kes_son = kes_bas + tc
@@ -102,7 +133,7 @@ def plan_kur(meyve):
                 tt = kes_bas + tc * CIZGI_PAY * (i / n_c) ** US
             else:
                 tt = kes_bas + tc * CIZGI_PAY + tc * (1 - CIZGI_PAY) * ((i - n_c) / cx) ** 0.85
-            yar = m["A"] if eks == "x" else m["R"]
+            yar = m["A"] if eks == "x" else (m.get("Rz", m["R"]) if eks == "z" else m["R"])
             if eks == "x":
                 konum = -yar + j * 2 * yar / (c + 1)  # soldan (dar uc) saga
             else:
@@ -158,7 +189,7 @@ def plan_kur(meyve):
         t = son
     assert abs(t - SURE) < 1e-6, t
     return {"meyve": meyve, "fps": FPS, "sure": SURE, "kare": int(SURE * FPS), "sekil": m,
-            "fmax": fmax(m["boyun"]), "turlar": turlar}
+            "fmax": (1.0 if m.get("tip") == "rounded_phone" else fmax(m["boyun"])), "turlar": turlar}
 
 
 if __name__ == "__main__":
