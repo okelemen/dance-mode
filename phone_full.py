@@ -347,7 +347,12 @@ for idx, r in enumerate(P["turlar"]):
     vl = r["vuruslar"]
     xstrokes = [(t, pos) for t, axis, pos, _ in vl if axis == "x"]
     for child in model.root.children:
-        if child.name in {"Natural titanium unibody", "Matte back glass", "Black front bezel", "OLED screen"}:
+        if child.name in {"Natural titanium unibody", "Matte back glass"}:
+            continue
+        if child.name in {"Black front bezel", "OLED screen"}:
+            child.hide_render = True
+            kf(child, "hide_render", xstrokes[0][0])
+            constant(child)
             continue
         for cut_t, cut_x in xstrokes:
             if cut_x >= child.location.x:
@@ -364,11 +369,11 @@ for idx, r in enumerate(P["turlar"]):
             score_index += 1
         f = frame(t)
         knife.location = knife_pos(x, False)
-        knife.keyframe_insert("location", frame=f - 1)
+        knife.keyframe_insert("location", frame=f - 2)
         knife.location = knife_pos(x, True)
         knife.keyframe_insert("location", frame=f)
         knife.location = knife_pos(x, False)
-        knife.keyframe_insert("location", frame=f + 1)
+        knife.keyframe_insert("location", frame=f + 2)
         if axis == "x":
             clip_at(t, position)
     knife.location = OUTSIDE
