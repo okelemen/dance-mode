@@ -179,11 +179,15 @@ def object_pieces(round_data, round_index):
     planes = np.array([v[1] for v in xcuts])
     right = -A + (np.argwhere(inside)[:, 0] + 1) * (2 * A / gx)
     cut_idx = np.searchsorted(planes, right - 1e-6)
+    cell_plane = planes[np.minimum(cut_idx, len(planes) - 1)]
+    if np.any(np.abs(cell_plane - right) > 2 * hx + 1e-5):
+        raise AssertionError("Fragment release is not at its source cut cell")
     release = times[np.minimum(cut_idx, len(times) - 1)] + rng.uniform(.005, .040, k)
     p0 = pts.copy()
+    p0[:, 1] -= .05  # The complete object is at y=-.05; fragments start there too.
     p0[:, 2] += CENTER
     target, local_limit = local_landing(
-        p0, release, planes[np.minimum(cut_idx, len(planes) - 1)],
+        p0, release, cell_plane,
         BOARD, (hx, hy, hz), (1.68, 1.08), rng)
     rise = target[:, 2] - p0[:, 2]
     print(f"tur {round_index}: max lateral drift {local_limit.max():.3f}; "
