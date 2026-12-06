@@ -30,11 +30,13 @@ ap.add_argument("--kareler")
 ap.add_argument("--render", type=int, default=1)
 a = ap.parse_args(argv)
 P = json.loads(Path(a.plan).read_text(encoding="utf-8"))
-assert P["meyve"] in {"yellow-dump-truck", "rubber-duck", "game-controller", "digital-camera"}
+assert P["meyve"] in {"yellow-dump-truck", "rubber-duck", "game-controller", "digital-camera", "toy-robot", "twin-bell-alarm-clock"}
 model = importlib.import_module({"yellow-dump-truck": "truck_probe",
                                  "rubber-duck": "duck_probe",
                                  "game-controller": "controller_probe",
-                                 "digital-camera": "camera_probe"}[P["meyve"]])
+                                 "digital-camera": "camera_probe",
+                                 "toy-robot": "robot_probe",
+                                 "twin-bell-alarm-clock": "alarm_probe"}[P["meyve"]])
 sc = bpy.context.scene
 sc.render.resolution_percentage = a.yuzde
 sc.cycles.samples = a.ornek

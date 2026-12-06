@@ -33,6 +33,8 @@ MEYVELER = {
     "rubber-duck": {"tip": "rubber_duck", "A": 1.20, "R": 0.70, "Rz": 0.78},
     "game-controller": {"tip": "game_controller", "A": 1.36, "R": 0.68, "Rz": 0.44},
     "digital-camera": {"tip": "digital_camera", "A": 1.20, "R": 0.96, "Rz": 0.72},
+    "toy-robot": {"tip": "toy_robot", "A": 1.28, "R": 0.58, "Rz": 0.80},
+    "twin-bell-alarm-clock": {"tip": "twin_bell_alarm", "A": 1.04, "R": 0.56, "Rz": 0.82},
 }
 
 # Turlar: (kesim sayisi, kesim suresi sn). Acilis 0.4 sn + sonuc 1.3 sn eklenir -> toplam 60 sn
@@ -57,6 +59,22 @@ def fmax(boyun):
 
 def icinde(x, y, z, m):
     """Meyvenin merkezine gore (x,y,z) noktasi govdenin icinde mi."""
+    if m.get("tip") == "toy_robot":
+        torso = (np.abs(x) <= .51) & (np.abs(y) <= .39) & (-.46 <= z) & (z <= .20)
+        head = (np.abs(x) <= .44) & (np.abs(y) <= .35) & (.22 <= z) & (z <= .70)
+        neck = (np.abs(x) <= .12) & (np.abs(y) <= .13) & (.18 <= z) & (z <= .37)
+        arms = (.61 <= np.abs(x)) & (np.abs(x) <= .94) & (np.abs(y) <= .25) & (-.51 <= z) & (z <= .15)
+        legs = (.15 <= np.abs(x)) & (np.abs(x) <= .44) & (np.abs(y) <= .24) & (-.80 <= z) & (z <= -.45)
+        antenna = (np.abs(x) <= .08) & (np.abs(y) <= .08) & (.69 <= z) & (z <= .80)
+        return torso | head | neck | arms | legs | antenna
+    if m.get("tip") == "twin_bell_alarm":
+        case = (x * x + (z + .09) ** 2 <= .67 ** 2) & (np.abs(y) <= .28)
+        bells = np.zeros_like(x, dtype=bool)
+        for sx in (-.46, .46):
+            bells |= ((x - sx) / .29) ** 2 + ((y - .04) / .24) ** 2 + ((z - .65) / .20) ** 2 <= 1
+        feet = (.36 <= np.abs(x)) & (np.abs(x) <= .57) & (np.abs(y) <= .25) & (-.82 <= z) & (z <= -.59)
+        handle = (np.abs(x) <= .27) & (np.abs(y) <= .10) & (.65 <= z) & (z <= .82)
+        return case | bells | feet | handle
     if m.get("tip") == "game_controller":
         center = (np.abs(x) <= .88) & (np.abs(y) <= .43) & (np.abs(z) <= .24)
         grips = np.zeros_like(x, dtype=bool)
@@ -157,7 +175,7 @@ def plan_kur(meyve):
     turlar = []
     t = 0.0
     for n, tc in TURLAR:
-        cx, cy, cz = (eksen_bol_phone(n, m) if m.get("tip") in ("rounded_phone", "dump_truck", "rubber_duck", "game_controller", "digital_camera")
+        cx, cy, cz = (eksen_bol_phone(n, m) if m.get("tip") in ("rounded_phone", "dump_truck", "rubber_duck", "game_controller", "digital_camera", "toy_robot", "twin_bell_alarm")
                       else eksen_bol(n))
         bas = t
         kes_bas = bas + ACILIS
@@ -229,7 +247,7 @@ def plan_kur(meyve):
         t = son
     assert abs(t - SURE) < 1e-6, t
     return {"meyve": meyve, "fps": FPS, "sure": SURE, "kare": int(SURE * FPS), "sekil": m,
-        "fmax": (1.0 if m.get("tip") in ("rounded_phone", "dump_truck", "rubber_duck", "game_controller", "digital_camera") else fmax(m["boyun"])), "turlar": turlar}
+        "fmax": (1.0 if m.get("tip") in ("rounded_phone", "dump_truck", "rubber_duck", "game_controller", "digital_camera", "toy_robot", "twin_bell_alarm") else fmax(m["boyun"])), "turlar": turlar}
 
 
 if __name__ == "__main__":
