@@ -62,11 +62,12 @@ def icinde(x, y, z, m):
     if m.get("tip") == "toy_robot":
         torso = (np.abs(x) <= .51) & (np.abs(y) <= .39) & (-.46 <= z) & (z <= .20)
         head = (np.abs(x) <= .44) & (np.abs(y) <= .35) & (.22 <= z) & (z <= .70)
+        face = (np.abs(x) <= .37) & (-.42 <= y) & (y <= -.33) & (.31 <= z) & (z <= .63)
         neck = (np.abs(x) <= .12) & (np.abs(y) <= .13) & (.18 <= z) & (z <= .37)
         arms = (.61 <= np.abs(x)) & (np.abs(x) <= .94) & (np.abs(y) <= .25) & (-.51 <= z) & (z <= .15)
         legs = (.15 <= np.abs(x)) & (np.abs(x) <= .44) & (np.abs(y) <= .24) & (-.80 <= z) & (z <= -.45)
         antenna = (np.abs(x) <= .08) & (np.abs(y) <= .08) & (.69 <= z) & (z <= .80)
-        return torso | head | neck | arms | legs | antenna
+        return torso | head | face | neck | arms | legs | antenna
     if m.get("tip") == "twin_bell_alarm":
         case = (x * x + (z + .09) ** 2 <= .67 ** 2) & (np.abs(y) <= .28)
         bells = np.zeros_like(x, dtype=bool)
