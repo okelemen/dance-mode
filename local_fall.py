@@ -21,16 +21,16 @@ def local_landing(p0, release, cut_plane, board_z, half_size, board_half, rng):
         raise ValueError("Source, release and cut-plane arrays must describe the same fragments")
     hx, hy, hz = map(float, half_size)
     n = len(p0)
-    height = np.maximum(p0[:, 2] - board_z, 0.0)
-    max_shift = np.minimum(0.14, 0.07 + 0.20 * max(2 * hx, 2 * hy) + 0.03 * height)
+    # Keep the fall tied to the source cut cell. A board-wide random scatter
+    # reads as fragments sliding to a different cut, especially in closeups.
+    max_shift = min(0.012, 0.10 * min(2 * hx, 2 * hy)) * np.ones(n)
     radius = max_shift * np.sqrt(rng.random(n))
     angle = rng.uniform(-np.pi, np.pi, n)
     target = p0.copy()
     target[:, 0] += radius * np.cos(angle)
     target[:, 1] += radius * np.sin(angle)
-    # The released piece stays on the cut side; it does not slide across the
-    # remaining solid material. Allow its own half-width at the cut plane.
-    target[:, 0] = np.minimum(target[:, 0], np.maximum(p0[:, 0], cut_plane + hx))
+    # The released piece stays on the cut side of its own source cell.
+    target[:, 0] = np.minimum(target[:, 0], p0[:, 0])
     bx, by = board_half
     target[:, 0] = np.clip(target[:, 0], -bx + hx, bx - hx)
     target[:, 1] = np.clip(target[:, 1], -by + hy, by - hy)
