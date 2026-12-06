@@ -31,6 +31,8 @@ MEYVELER = {
     },
     "yellow-dump-truck": {"tip": "dump_truck", "A": 1.42, "R": 0.65, "Rz": 0.69},
     "rubber-duck": {"tip": "rubber_duck", "A": 1.20, "R": 0.70, "Rz": 0.78},
+    "game-controller": {"tip": "game_controller", "A": 1.36, "R": 0.68, "Rz": 0.44},
+    "digital-camera": {"tip": "digital_camera", "A": 1.20, "R": 0.96, "Rz": 0.72},
 }
 
 # Turlar: (kesim sayisi, kesim suresi sn). Acilis 0.4 sn + sonuc 1.3 sn eklenir -> toplam 60 sn
@@ -55,6 +57,23 @@ def fmax(boyun):
 
 def icinde(x, y, z, m):
     """Meyvenin merkezine gore (x,y,z) noktasi govdenin icinde mi."""
+    if m.get("tip") == "game_controller":
+        center = (np.abs(x) <= .88) & (np.abs(y) <= .43) & (np.abs(z) <= .24)
+        grips = np.zeros_like(x, dtype=bool)
+        for sign in (-1, 1):
+            grips |= (((x - sign * .97) / .39) ** 2 +
+                      ((y + .15) / .52) ** 2 + ((z + .06) / .36) ** 2 <= 1)
+        shoulder = (np.abs(x) <= 1.04) & (.22 <= y) & (y <= .55) & (np.abs(z) <= .19)
+        sticks = np.zeros_like(x, dtype=bool)
+        for sx in (-.42, .42):
+            sticks |= ((x - sx) ** 2 + (y + .10) ** 2 <= .20 ** 2) & (.17 <= z) & (z <= .43)
+        return center | grips | shoulder | sticks
+    if m.get("tip") == "digital_camera":
+        body = (np.abs(x) <= 1.12) & (np.abs(y) <= .43) & (np.abs(z) <= .47)
+        grip = (.69 <= x) & (x <= 1.20) & (-.56 <= y) & (y <= .35) & (np.abs(z) <= .57)
+        lens = ((x + .24) ** 2 + (z + .02) ** 2 <= .45 ** 2) & (-.94 <= y) & (y <= -.40)
+        finder = (-.22 <= x) & (x <= .22) & (np.abs(y) <= .24) & (.43 <= z) & (z <= .72)
+        return body | grip | lens | finder
     if m.get("tip") == "dump_truck":
         cab = (-1.30 <= x) & (x <= -0.34) & (np.abs(y) <= .43) & (-.33 <= z) & (z <= .47)
         hood = (-1.42 <= x) & (x <= -1.05) & (np.abs(y) <= .43) & (-.33 <= z) & (z <= .05)
@@ -138,7 +157,7 @@ def plan_kur(meyve):
     turlar = []
     t = 0.0
     for n, tc in TURLAR:
-        cx, cy, cz = (eksen_bol_phone(n, m) if m.get("tip") in ("rounded_phone", "dump_truck", "rubber_duck")
+        cx, cy, cz = (eksen_bol_phone(n, m) if m.get("tip") in ("rounded_phone", "dump_truck", "rubber_duck", "game_controller", "digital_camera")
                       else eksen_bol(n))
         bas = t
         kes_bas = bas + ACILIS
@@ -210,7 +229,7 @@ def plan_kur(meyve):
         t = son
     assert abs(t - SURE) < 1e-6, t
     return {"meyve": meyve, "fps": FPS, "sure": SURE, "kare": int(SURE * FPS), "sekil": m,
-            "fmax": (1.0 if m.get("tip") in ("rounded_phone", "dump_truck", "rubber_duck") else fmax(m["boyun"])), "turlar": turlar}
+        "fmax": (1.0 if m.get("tip") in ("rounded_phone", "dump_truck", "rubber_duck", "game_controller", "digital_camera") else fmax(m["boyun"])), "turlar": turlar}
 
 
 if __name__ == "__main__":
