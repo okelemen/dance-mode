@@ -18,6 +18,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import phone_probe as model
 from local_fall import local_landing
+from plan import validate_cut_sweeps
 
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -116,7 +117,7 @@ def clip_at(t, x):
     for nt, node in clip_nodes:
         socket = node.outputs[0]
         socket.default_value = x
-        socket.keyframe_insert("default_value", frame=frame(t))
+        socket.keyframe_insert("default_value", frame=t * FPS + 1)
 
 
 def mat(name, color=(0.5, 0.5, 0.5), rough=0.46, metallic=0.0):
@@ -154,6 +155,7 @@ def knife_pos(x, down):
 
 
 def phone_pieces(round_data, round_index):
+    validate_cut_sweeps(round_data, FPS)
     """Actual rounded-phone cells, streaming by cut plane into a sandpile."""
     caps = [(7, 4, 2), (34, 16, 3), (66, 32, 5), (85, 42, 6),
             (100, 50, 7), (120, 60, 8)]
@@ -190,7 +192,7 @@ def phone_pieces(round_data, round_index):
     planes = np.array([v[1] for v in xcuts])
     right = -A + (np.argwhere(inside)[:, 0] + 1) * (2 * A / gx)
     cut_idx = np.searchsorted(planes, right - 1e-6)
-    release = times[np.minimum(cut_idx, len(times) - 1)] + rng.uniform(.005, .040, k)
+    release = times[np.minimum(cut_idx, len(times) - 1)] + rng.uniform(0, .008, k)
     p0 = pts.copy()
     p0[:, 2] += CENTER
     target, local_limit = local_landing(
@@ -325,21 +327,38 @@ for idx, r in enumerate(P["turlar"]):
                 constant(child)
                 break
     score_index = 0
-    for t, axis, position, amount in vl:
+    for stroke_index, (t, axis, position, amount) in enumerate(vl):
         if axis == "x":
             x = position
         else:
             x = [-.70, -.35, 0, .35, .70, .35, 0, -.35][score_index % 8]
             score_index += 1
-        f = frame(t)
-        knife.location = knife_pos(x, False)
-        knife.keyframe_insert("location", frame=f - 2)
-        knife.location = knife_pos(x, True)
-        knife.keyframe_insert("location", frame=f)
-        knife.location = knife_pos(x, False)
-        knife.keyframe_insert("location", frame=f + 2)
+        f = t * FPS + 1
         if axis == "x":
-            clip_at(t, position)
+            prev_x = next((s[0] for s in reversed(vl[:stroke_index]) if s[1] == "x"), None)
+            next_x = next((s[0] for s in vl[stroke_index + 1:] if s[1] == "x"), None)
+            group = [cut for cut in r["kesimler"]
+                     if cut[1] == "x" and t - 2 / FPS - 1e-5 <= cut[4] <= t + 1e-5]
+            first_x = group[0][2] if group else x
+            if prev_x is None or t - prev_x >= 4 / FPS - 1e-5:
+                knife.location = knife_pos(first_x, False)
+                knife.keyframe_insert("location", frame=f - 3)
+            knife.location = knife_pos(first_x, True)
+            knife.keyframe_insert("location", frame=f - 2)
+            for cut in group:
+                knife.location = knife_pos(cut[2], True)
+                knife.keyframe_insert("location", frame=cut[4] * FPS + 1)
+                clip_at(cut[4], cut[2])
+            if next_x is None or next_x - t >= 4 / FPS - 1e-5:
+                knife.location = knife_pos(x, False)
+                knife.keyframe_insert("location", frame=f + 2)
+        else:
+            knife.location = knife_pos(x, False)
+            knife.keyframe_insert("location", frame=f - 2)
+            knife.location = knife_pos(x, True)
+            knife.keyframe_insert("location", frame=f)
+            knife.location = knife_pos(x, False)
+            knife.keyframe_insert("location", frame=f + 2)
     knife.location = OUTSIDE
     kf(knife, "location", cut_end + .12)
     phone_pieces(r, idx)

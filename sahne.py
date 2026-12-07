@@ -17,6 +17,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
 from local_fall import local_landing
+from plan import validate_cut_sweeps
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
@@ -428,6 +429,7 @@ def profil_r(x):
 
 
 def kup_nesnesi(tur, no):
+    validate_cut_sweeps(tur, FPS)
     """REF-080: kesim hucresi kupleri; dis yuz kabuk, ic et/cekirdek. x supurmesi soldan saga ilerledikce
     her dilimin kupleri yerine coker (GN: Scene Time ile kup basina birakilma ani). Son yigin: alt yari
     tumsek, ust yari icine coker -> ustte kesit (krem et + kahve cekirdek)."""
@@ -471,7 +473,7 @@ def kup_nesnesi(tur, no):
     P = np.array([c for _, c in xk])
     sag = -A + (idx[:, 0] + 1) * (2 * A / gx)
     j = np.searchsorted(P, sag - 1e-6)
-    tr = np.where(j < len(T), T[np.minimum(j, len(T) - 1)], T[-1]) + 0.005 + rng.uniform(0, 0.05, k)
+    tr = np.where(j < len(T), T[np.minimum(j, len(T) - 1)], T[-1]) + rng.uniform(0, 0.008, k)
     # Her kup kendi kesildigi yerden duser; uzak bir yigin noktasina atanmaz.
     zc = MERKEZ_Z
     zb = TAHTA_UST
@@ -673,8 +675,27 @@ for no, tur in enumerate(PLAN["turlar"]):
         tut = 1 if (f - f_once >= 6 and f_sonra - f >= 6) else 0
         if eks != onceki_eks:
             bicak.rotation_euler = YON[eks]
-            bicak.keyframe_insert("rotation_euler", frame=f - inis + 1)
+            bicak.keyframe_insert("rotation_euler", frame=f - 2 if eks == "x" else f - inis + 1)
             onceki_eks = eks
+        if eks == "x":
+            prev_x = next((s[0] for s in reversed(vl[:i]) if s[1] == "x"), None)
+            next_x = next((s[0] for s in vl[i + 1:] if s[1] == "x"), None)
+            group = [cut for cut in tur["kesimler"]
+                     if cut[1] == "x" and t - 2 / FPS - 1e-5 <= cut[4] <= t + 1e-5]
+            first_x = group[0][2] if group else konum
+            if prev_x is None or t - prev_x >= 4 / FPS - 1e-5:
+                bicak.location = bicak_konum("x", first_x, False, 1.0)
+                bicak.keyframe_insert("location", frame=f - 2)
+            bicak.location = bicak_konum("x", first_x, True, 0)
+            bicak.keyframe_insert("location", frame=f - 1)
+            for cut in group:
+                bicak.location = bicak_konum("x", cut[2], True, 0)
+                bicak.keyframe_insert("location", frame=kare(cut[4]))
+                deger_anahtar("kes_x", cut[4], cut[2])
+            if next_x is None or next_x - t >= 4 / FPS - 1e-5:
+                bicak.location = bicak_konum("x", konum, False, 1.0)
+                bicak.keyframe_insert("location", frame=f + 3)
+            continue
         bicak.location = bicak_konum(eks, konum, False, 1.0)
         bicak.keyframe_insert("location", frame=f - inis + 1)
         bicak.location = bicak_konum(eks, konum, True, 0)
@@ -683,8 +704,6 @@ for no, tur in enumerate(PLAN["turlar"]):
             bicak.keyframe_insert("location", frame=f + 2)
         bicak.location = bicak_konum(eks, konum, False, 1.0)
         bicak.keyframe_insert("location", frame=f + 1 + tut + kalkis)
-        if eks == "x":  # kesim yuzu yalniz dilim kesiminde ilerler (iz asamasinda meyve butun)
-            deger_anahtar("kes_x", t, konum)
     bicak.location = DISARI
     bicak.keyframe_insert("location", frame=kare(ks + 0.12))
     # kup yigini: supurme basinda gorunur (meyvenin icinde), dilim dilim coker
