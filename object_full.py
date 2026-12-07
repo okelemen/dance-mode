@@ -119,7 +119,7 @@ def clip_at(t, x):
     for nt, node in clip_nodes:
         socket = node.outputs[0]
         socket.default_value = x
-        socket.keyframe_insert("default_value", frame=frame(t))
+        socket.keyframe_insert("default_value", frame=t * FPS + 1)
 
 
 def mat(name, color=(0.5, 0.5, 0.5), rough=0.46, metallic=0.0):
@@ -184,7 +184,7 @@ def object_pieces(round_data, round_index):
     cell_plane = planes[np.minimum(cut_idx, len(planes) - 1)]
     if np.any(np.abs(cell_plane - right) > 2 * hx + 1e-5):
         raise AssertionError("Fragment release is not at its source cut cell")
-    release = times[np.minimum(cut_idx, len(times) - 1)] + rng.uniform(.005, .040, k)
+    release = times[np.minimum(cut_idx, len(times) - 1)] + rng.uniform(0, .008, k)
     p0 = pts.copy()
     p0[:, 1] -= .05  # The complete object is at y=-.05; fragments start there too.
     p0[:, 2] += CENTER
@@ -321,15 +321,31 @@ for idx, r in enumerate(P["turlar"]):
         else:
             x = [-.70, -.35, 0, .35, .70, .35, 0, -.35][score_index % 8]
             score_index += 1
-        f = frame(t)
-        knife.location = knife_pos(x, False)
-        knife.keyframe_insert("location", frame=f - 2)
-        knife.location = knife_pos(x, True)
-        knife.keyframe_insert("location", frame=f)
-        knife.location = knife_pos(x, False)
-        knife.keyframe_insert("location", frame=f + 2)
+        f = t * FPS + 1
         if axis == "x":
-            clip_at(t, position)
+            group = [cut for cut in r["kesimler"]
+                     if cut[1] == "x" and t - 2 / FPS - 1e-5 <= cut[4] <= t + 1e-5]
+            first_x = group[0][2] if group else x
+            # Blade touches the first cut plane, sweeps while in contact,
+            # then rises at the last. Every fragment is released at its own
+            # crossed plane, at the same time as the clipping threshold.
+            knife.location = knife_pos(first_x, False)
+            knife.keyframe_insert("location", frame=f - 3)
+            knife.location = knife_pos(first_x, True)
+            knife.keyframe_insert("location", frame=f - 2)
+            for cut in group:
+                knife.location = knife_pos(cut[2], True)
+                knife.keyframe_insert("location", frame=cut[4] * FPS + 1)
+                clip_at(cut[4], cut[2])
+            knife.location = knife_pos(x, False)
+            knife.keyframe_insert("location", frame=f + 2)
+        else:
+            knife.location = knife_pos(x, False)
+            knife.keyframe_insert("location", frame=f - 2)
+            knife.location = knife_pos(x, True)
+            knife.keyframe_insert("location", frame=f)
+            knife.location = knife_pos(x, False)
+            knife.keyframe_insert("location", frame=f + 2)
     knife.location = OUTSIDE
     kf(knife, "location", cut_end + .12)
     object_pieces(r, idx)

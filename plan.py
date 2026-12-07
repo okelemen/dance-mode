@@ -239,6 +239,19 @@ def plan_kur(meyve):
             vurus_liste.append([round(vt, 6), son_k[1], son_k[2], len(g)])
             for idx in g:
                 kesimler[idx].append(round(vt, 6))  # 5. alan: bu kesimin goruldugu vurus ani
+        # A fast x stroke is a short physical sweep, not dozens of fragments
+        # released from earlier planes while the blade is parked at the last.
+        # Spread each grouped cut over the two frames in which the blade stays
+        # on the object. The scene moves the knife across the same positions.
+        for stroke_t, axis, _, _ in vurus_liste:
+            if axis != "x":
+                continue
+            group = [cut for cut in kesimler
+                     if cut[1] == "x" and abs(cut[4] - stroke_t) < 1e-5]
+            if len(group) > 1:
+                sweep_start = stroke_t - 2 / FPS
+                for j, cut in enumerate(group):
+                    cut[4] = round(sweep_start + (stroke_t - sweep_start) * j / (len(group) - 1), 6)
         dilim = dilim_say(m, cx, cy, cz)
         turlar.append({
             "bas": round(bas, 4), "kes_bas": round(kes_bas, 4), "kes_son": round(kes_son, 4),
