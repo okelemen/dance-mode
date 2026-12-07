@@ -171,6 +171,29 @@ def dilim_say(m, cx, cy, cz):
     return np.array([int(icinde(np.full_like(Y, x), Y, Z, m).sum()) for x in xs])
 
 
+def validate_cut_sweeps(round_data, fps=FPS):
+    """Reject a plan that reveals cubes away from its visible blade path."""
+    cuts = [c for c in round_data["kesimler"] if c[1] == "x"]
+    strokes = [s for s in round_data["vuruslar"] if s[1] == "x"]
+    covered = 0
+    for t, _, final_x, _ in strokes:
+        group = [c for c in cuts if t - 2 / fps - 1e-5 <= c[4] <= t + 1e-5]
+        if not group or abs(group[-1][2] - final_x) > 1e-4:
+            raise AssertionError("Visible blade endpoint differs from cut plane")
+        if len(group) > 1:
+            first, last = group[0], group[-1]
+            if last[4] - first[4] < 1 / fps - 1e-4:
+                raise AssertionError("Multiple cut planes released at one fixed blade position")
+            for cut in group:
+                fraction = (cut[4] - first[4]) / (last[4] - first[4])
+                blade_x = first[2] + (last[2] - first[2]) * fraction
+                if abs(blade_x - cut[2]) > 1e-3:
+                    raise AssertionError("Fragment is released away from the visible blade")
+        covered += len(group)
+    if covered != len(cuts):
+        raise AssertionError("An x cut has no matching visible blade sweep")
+
+
 def plan_kur(meyve):
     m = MEYVELER[meyve]
     turlar = []
@@ -252,6 +275,7 @@ def plan_kur(meyve):
                 sweep_start = stroke_t - 2 / FPS
                 for j, cut in enumerate(group):
                     cut[4] = round(sweep_start + (stroke_t - sweep_start) * j / (len(group) - 1), 6)
+        validate_cut_sweeps({"kesimler": kesimler, "vuruslar": vurus_liste})
         dilim = dilim_say(m, cx, cy, cz)
         turlar.append({
             "bas": round(bas, 4), "kes_bas": round(kes_bas, 4), "kes_son": round(kes_son, 4),

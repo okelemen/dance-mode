@@ -158,6 +158,7 @@ def knife_pos(x, down):
 
 def object_pieces(round_data, round_index):
     """Object-shaped cells release at their cut plane and fall locally."""
+    plan_module.validate_cut_sweeps(round_data, FPS)
     caps = [(12, 12, 12), (30, 16, 14), (46, 25, 22), (60, 32, 28),
             (70, 36, 32), (80, 40, 36)]
     capx, capy, capz = caps[round_index]
