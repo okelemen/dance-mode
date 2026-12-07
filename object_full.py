@@ -316,7 +316,7 @@ for idx, r in enumerate(P["turlar"]):
                 constant(child)
                 break
     score_index = 0
-    for t, axis, position, amount in vl:
+    for stroke_index, (t, axis, position, amount) in enumerate(vl):
         if axis == "x":
             x = position
         else:
@@ -324,22 +324,26 @@ for idx, r in enumerate(P["turlar"]):
             score_index += 1
         f = t * FPS + 1
         if axis == "x":
+            prev_x = next((s[0] for s in reversed(vl[:stroke_index]) if s[1] == "x"), None)
+            next_x = next((s[0] for s in vl[stroke_index + 1:] if s[1] == "x"), None)
             group = [cut for cut in r["kesimler"]
                      if cut[1] == "x" and t - 2 / FPS - 1e-5 <= cut[4] <= t + 1e-5]
             first_x = group[0][2] if group else x
             # Blade touches the first cut plane, sweeps while in contact,
             # then rises at the last. Every fragment is released at its own
             # crossed plane, at the same time as the clipping threshold.
-            knife.location = knife_pos(first_x, False)
-            knife.keyframe_insert("location", frame=f - 3)
+            if prev_x is None or t - prev_x >= 4 / FPS - 1e-5:
+                knife.location = knife_pos(first_x, False)
+                knife.keyframe_insert("location", frame=f - 3)
             knife.location = knife_pos(first_x, True)
             knife.keyframe_insert("location", frame=f - 2)
             for cut in group:
                 knife.location = knife_pos(cut[2], True)
                 knife.keyframe_insert("location", frame=cut[4] * FPS + 1)
                 clip_at(cut[4], cut[2])
-            knife.location = knife_pos(x, False)
-            knife.keyframe_insert("location", frame=f + 2)
+            if next_x is None or next_x - t >= 4 / FPS - 1e-5:
+                knife.location = knife_pos(x, False)
+                knife.keyframe_insert("location", frame=f + 2)
         else:
             knife.location = knife_pos(x, False)
             knife.keyframe_insert("location", frame=f - 2)
